@@ -172,6 +172,34 @@ test('limitResultsMarkdown: ignores a details closing tag inside diagnostics', (
   t.assert.ok(result.includes(buildUrl))
 })
 
+test('limitResultsMarkdown: preserves and closes a longer diagnostic fence', (t) => {
+  const fence = '`````'
+  const buildUrl = 'https://ci.nodejs.org/job/node-test-pull-request/21633/'
+  const markdown = [
+    '<details>',
+    '<summary>See failures</summary>',
+    '',
+    fence,
+    '```',
+    '</details>',
+    '    ' + fence,
+    '</details>',
+    fence + ' text',
+    '</details>',
+    'diagnostic after literal tags',
+    'x'.repeat(70_000),
+    fence,
+    '</details>'
+  ].join('\n')
+
+  const result = limitResultsMarkdown(markdown, buildUrl)
+
+  t.assert.ok(result.length <= 60_000)
+  t.assert.match(result, /diagnostic after literal tags/)
+  t.assert.ok(result.includes(`\n${fence}\n</details>\n\n---\nCI results were truncated`))
+  t.assert.ok(result.includes(buildUrl))
+})
+
 test('postBuildResults: posts CI results comment in the related PR', async (t) => {
   process.env.JENKINS_API_CREDENTIALS = 'bot:secret-token'
   t.after(restoreCredentials)
